@@ -11,7 +11,7 @@ import type { BackupMeta } from '../backup/store';
 import { createSafetyBackup } from '../backup/auto';
 import { fmtSize, fmtWhen } from './backupUi';
 
-type Loaded = { db: Database; counts: Record<string, number>; createdAt?: string };
+type Loaded = { db: Database; counts: Record<string, number>; createdAt?: string; notes?: string[] };
 
 export function RestoreCard({ history, busy, setBusy, refresh, openText }: {
   history: BackupMeta[]; busy: string; setBusy: (s: string) => void; refresh: () => void; openText: { text: string; label: string; n: number } | null;
@@ -30,7 +30,7 @@ export function RestoreCard({ history, busy, setBusy, refresh, openText }: {
     try {
       const ins = inspectBackup(text);
       setLabel(name);
-      if (ins.kind === 'encrypted') setEnv(ins.envelope); else setLoaded({ db: ins.db, counts: ins.counts, createdAt: ins.createdAt });
+      if (ins.kind === 'encrypted') setEnv(ins.envelope); else setLoaded({ db: ins.db, counts: ins.counts, createdAt: ins.createdAt, notes: ins.notes });
     } catch (e: any) { toast(e.message, 'error'); }
   };
   // a copy chosen from the history list below
@@ -80,6 +80,13 @@ export function RestoreCard({ history, busy, setBusy, refresh, openText }: {
       {loaded && (
         <div className="rounded-xl border border-forest-200 p-3 space-y-2">
           <div className="text-xs"><b className="break-all">{label}</b>{loaded.createdAt ? <> · made {fmtWhen(loaded.createdAt)}</> : null}</div>
+          {loaded.notes && (
+            <div className="rounded-lg bg-blue-50 border border-blue-200 p-2 text-[11px] space-y-1">
+              <div className="font-bold text-blue-900">📦 This is a backup from the OLD app. It was converted for this app; nothing in the file was changed.</div>
+              <ul className="list-disc pl-4 text-blue-900 space-y-0.5">{loaded.notes.map((n, i) => <li key={i}>{n}</li>)}</ul>
+              <div className="text-blue-900"><b>Tip:</b> on a new phone / fresh install choose <b>Full Restore</b>. Choose <b>Merge</b> only if this app already has its own data.</div>
+            </div>
+          )}
           <table className="w-full text-[11px]">
             <thead><tr className="text-left text-gray-500"><th>Records</th><th className="text-right">In backup</th><th className="text-right">In app now</th></tr></thead>
             <tbody>{COLLECTIONS.map(c => { const n = loaded.counts[c.key] || 0, cur = nowCounts[c.key] || 0; return n || cur ? <tr key={c.key} className="border-t border-gray-100"><td>{c.label}</td><td className="text-right font-semibold">{n}</td><td className="text-right">{cur}</td></tr> : null; })}</tbody>
