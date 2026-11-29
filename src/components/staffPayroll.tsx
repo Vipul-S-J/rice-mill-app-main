@@ -34,7 +34,12 @@ export function PayrollTab() {
       <Card className="p-3 grid grid-cols-[1fr_auto] gap-2 items-end">
         <Input label="Payroll month" type="month" value={month} onChange={e => setMonth(e.target.value)} />
         <Button onClick={generate}>Generate</Button>
-        <p className="col-span-2 text-[11px] text-gray-500">Creates a <b>draft</b> from attendance, overtime and farm / other work. Nothing counts as an expense or can be paid until you finalise it. Contract (hulling) workers are paid under Hulling Labour Wages.</p>
+        <div className="col-span-2 grid grid-cols-3 gap-1.5 text-center text-[10px] font-bold">
+          {[['1', 'Generate', 'makes drafts from attendance'], ['2', 'Check & Finalise', 'fix amounts if needed'], ['3', 'Record payment', 'pay what is due']].map(([n, t, d]) => (
+            <div key={n} className="rounded-xl bg-forest-50 p-2"><div className="w-5 h-5 mx-auto rounded-full bg-forest-600 text-white text-[11px] flex items-center justify-center">{n}</div><div className="text-forest-800 mt-1">{t}</div><div className="font-normal text-gray-500 leading-tight">{d}</div></div>
+          ))}
+        </div>
+        <p className="col-span-2 text-[11px] text-gray-500">Nothing counts as an expense or can be paid until you finalise it. Workers paid per quintal are under <b>Hulling wages</b>.</p>
       </Card>
       {list.length > 0 && (
         <div className="grid grid-cols-3 gap-2 text-center">
@@ -44,7 +49,7 @@ export function PayrollTab() {
         </div>
       )}
       <Card>
-        {list.length === 0 ? <EmptyState title={`No payroll for ${monthLabel(month)}`} subtitle="Tap Generate to create drafts for your staff." /> : list.map(p => {
+        {list.length === 0 ? <EmptyState title={`No payroll for ${monthLabel(month)}`} subtitle="Tap Generate (top right) to make this month's salary for your workers." /> : list.map(p => {
           const s = payrollSheet(db, p);
           const fresh = computePayrollAuto(db, p.workerId, p.month);
           const stale = p.status === 'draft' && (Math.abs(fresh.gross - p.autoGross) > 0.009 || Math.abs(fresh.deductions - p.autoDeductions) > 0.009);

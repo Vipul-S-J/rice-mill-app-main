@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useDB } from '../context';
-import { fmtDate, fmtINR, round2, today } from '../db';
+import { fmtDate, fmtINR, localISO, round2, today } from '../db';
 import type { AttendanceStatus, WorkRecord } from '../types';
 import { Badge, Button, Card, Chips, Confirm, EmptyState, Expandable, Input, MiniBtn, Modal, SearchBar, Select, toast } from './ui';
 import { WAGE_LABEL, dayWage, markLabel, monthOf, nameOf, staffOf, workersOf } from '../staff';
@@ -11,6 +11,7 @@ const STATUSES: { v: AttendanceStatus; label: string; on: string }[] = [
   { v: 'absent', label: 'Absent', on: 'bg-red-600 text-white border-red-600' },
   { v: 'leave', label: 'Leave', on: 'bg-sky-600 text-white border-sky-600' },
 ];
+const yesterday = () => { const d = new Date(); d.setDate(d.getDate() - 1); return localISO(d); };
 type Draft = { status?: AttendanceStatus; hours: string; ot: string };
 
 export function AttendanceTab() {
@@ -52,7 +53,10 @@ function DailyMarking() {
       <Card className="p-3 space-y-2">
         <div className="grid grid-cols-2 gap-2 items-end">
           <Input label="Date" type="date" value={date} onChange={e => setDate(e.target.value)} />
-          <div className="text-[11px] text-gray-500 pb-2.5">{saved.size} saved · {rows.length} marked</div>
+          <div className="flex gap-1.5 pb-0.5">
+            <MiniBtn tone={date === today() ? 'green' : undefined} onClick={() => setDate(today())}>Today</MiniBtn>
+            <MiniBtn tone={date === yesterday() ? 'green' : undefined} onClick={() => setDate(yesterday())}>Yesterday</MiniBtn>
+          </div>
         </div>
         <SearchBar value={q} onChange={setQ} placeholder="Search worker…" />
         <div className="flex gap-1.5 flex-wrap">
@@ -60,13 +64,13 @@ function DailyMarking() {
           <MiniBtn tone="danger" onClick={() => markAll('absent')}>All absent</MiniBtn>
           <MiniBtn onClick={() => setDrafts({})}>Clear</MiniBtn>
         </div>
-        <p className="text-[11px] text-gray-500">This is <b>rice-mill</b> attendance. If a worker did farm work instead, mark Absent here and record the farm work under “Farm / other work”.</p>
+        <p className="text-[11px] text-gray-500">Tap a button for each worker, then <b>Save</b> at the bottom. This is <b>rice-mill</b> attendance. For farm work, mark Absent here and add it under “Farm / other work”.</p>
       </Card>
       <Card>
         {staff.length === 0 ? <EmptyState title="No staff to mark" subtitle="Register workers in the Staff tab first." /> : staff.map(w => {
           const dr = get(w.id), sp = staffOf(w), rec = saved.get(w.id);
           return (
-            <div key={w.id} className="px-3 py-2.5 border-b border-gray-100 last:border-0 space-y-1.5">
+            <div key={w.id} className={`px-3 py-2.5 border-b border-gray-100 last:border-0 space-y-1.5 border-l-4 ${dr.status === 'present' ? 'border-l-green-500 bg-green-50/40' : dr.status === 'half' ? 'border-l-amber-400 bg-amber-50/40' : dr.status === 'absent' ? 'border-l-red-500 bg-red-50/40' : dr.status === 'leave' ? 'border-l-sky-500 bg-sky-50/40' : 'border-l-transparent'}`}>
               <div className="flex items-center justify-between gap-2">
                 <div className="min-w-0"><div className="text-sm font-semibold truncate">{w.name}</div><div className="text-[10px] text-gray-500">{w.staff ? WAGE_LABEL[sp.wageType] : 'Hulling wage worker'}{rec ? ' · saved' : ''}</div></div>
                 {rec && <button className="text-[11px] font-semibold text-red-600" onClick={() => setDel(rec.id)}>Remove</button>}
@@ -74,7 +78,7 @@ function DailyMarking() {
               <div className="grid grid-cols-4 gap-1">
                 {STATUSES.map(s => (
                   <button key={s.v} type="button" onClick={() => set(w.id, { status: dr.status === s.v ? undefined : s.v })}
-                    className={`py-1.5 rounded-lg border text-[11px] font-bold ${dr.status === s.v ? s.on : 'bg-white border-gray-200 text-gray-600'}`}>{s.label}</button>
+                    className={`h-11 rounded-xl border text-xs font-bold active:scale-95 ${dr.status === s.v ? s.on : 'bg-white border-gray-200 text-gray-600'}`}>{s.label}</button>
                 ))}
               </div>
               {dr.status && dr.status !== 'absent' && dr.status !== 'leave' && (
@@ -87,7 +91,10 @@ function DailyMarking() {
           );
         })}
       </Card>
-      <Button className="w-full" size="lg" onClick={save}>💾 Save attendance</Button>
+      <div className="h-10" />
+      <div className="sticky bottom-24 z-20 -mt-10">
+        <Button className="w-full shadow-xl" size="lg" onClick={save}>💾 Save attendance{rows.length ? ` (${rows.length} marked)` : ''}</Button>
+      </div>
       <Confirm open={!!del} onClose={() => setDel(null)} title="Remove this attendance record?" confirmText="Remove" message="Only this day's record for this worker is removed."
         onConfirm={() => { if (del) deleteAttendance(del); setDel(null); }} />
     </div>
