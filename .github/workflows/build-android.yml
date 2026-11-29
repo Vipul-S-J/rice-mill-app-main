@@ -2,6 +2,11 @@ name: Build Rice Mill Android APK
 
 on:
   workflow_dispatch:
+    inputs:
+      side_by_side:
+        description: 'Install next to the old app (different app id) instead of replacing it'
+        type: boolean
+        default: false
   push:
     branches:
       - main
@@ -38,7 +43,22 @@ jobs:
       - name: Synchronize Capacitor Android
         run: npx cap sync android
 
+      - name: Prepare fixed signing key (only if the secret is set)
+        env:
+          SPRM_KEYSTORE_BASE64: ${{ secrets.SPRM_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$SPRM_KEYSTORE_BASE64" ]; then
+            echo "$SPRM_KEYSTORE_BASE64" | base64 -d > android/app/sprm-release.p12
+            echo "Fixed signing key installed"
+          else
+            echo "No signing secret found: this build gets a random key and cannot be installed over a previous build"
+          fi
       - name: Build debug APK
+        env:
+          SPRM_KEYSTORE_PASSWORD: ${{ secrets.SPRM_KEYSTORE_PASSWORD }}
+          SPRM_KEY_ALIAS: ${{ secrets.SPRM_KEY_ALIAS }}
+          SPRM_KEY_PASSWORD: ${{ secrets.SPRM_KEY_PASSWORD }}
+          SPRM_SIDE_BY_SIDE: ${{ inputs.side_by_side }}
         run: |
           chmod +x android/gradlew
           cd android

@@ -2,6 +2,7 @@ import type { Database } from '../types';
 import { migrateDB } from '../db';
 import { isEnvelope } from './crypto';
 import type { Envelope } from './crypto';
+import { convertOldBackup, isOldBackup } from './oldFormat';
 
 export const APP_NAME = 'SPRM Rice Mill';
 export const COLLECTIONS: { key: keyof Database; label: string }[] = [
@@ -35,7 +36,7 @@ export const parseStamp = (name: string): Date | null => {
 
 export type Inspected =
   | { kind: 'encrypted'; envelope: Envelope }
-  | { kind: 'plain'; db: Database; createdAt?: string; counts: Record<string, number> };
+  | { kind: 'plain'; db: Database; createdAt?: string; counts: Record<string, number>; /** set when the file came from the old app and was converted */ notes?: string[] };
 
 const KNOWN = ['parties', 'hulling', 'purchases', 'production', 'dispatches', 'sales', 'expenses', 'labour', 'electricity', 'cashbook', 'trading'];
 /** Reads a backup file's text. Accepts the new wrapper, old plain JSON backups and encrypted files. Throws if it is not a valid backup. */
@@ -43,6 +44,10 @@ export function inspectBackup(text: string): Inspected {
   let raw: any;
   try { raw = JSON.parse(text.replace(/^\uFEFF/, '')); } catch { throw new Error('This file is not a valid backup (it could not be read).'); }
   if (isEnvelope(raw)) return { kind: 'encrypted', envelope: raw };
+  if (isOldBackup(raw)) {
+    const r = convertOldBackup(raw, text);
+    return { kind: 'plain', db: r.db, createdAt: typeof raw.timestamp === 'string' ? raw.timestamp : undefined, counts: countsOf(r.db), notes: r.notes };
+  }
   const payload = raw && raw.format === 'sprm-backup' && raw.data ? raw.data : raw;
   if (!payload || typeof payload !== 'object' || !KNOWN.some(k => Array.isArray(payload[k]))) throw new Error('This file is not an SPRM backup.');
   const db = migrateDB(JSON.parse(JSON.stringify(payload)));

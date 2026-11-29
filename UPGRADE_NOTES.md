@@ -56,3 +56,20 @@ Wage rules (all results can be edited before finalising):
 ## Android build notes
 Native code added (needs the first APK build to be verified): `FileSavePlugin.java` ("Save as", folder picker, write / list / delete / open in the chosen folder) and `@capacitor/share` + `@capacitor/filesystem`.
 `npm ci`, `npm run build` and `npx cap sync android` are unchanged.
+
+## Moving your data from the OLD app (old.json)
+- **Backup → Restore → Choose backup file → pick `old.json`.** The app recognises the old app's backup (version 3), checks its checksum, converts it and shows what was found and every assumption it made. Then choose **Full Restore** (fresh install) or **Merge** (app already has its own data).
+- Converted: customers/suppliers (every name used, same spelling = same person), hulling, paddy purchases (with varieties, bags given back and pending bags exactly as the old app showed), paddy / rice / bran / other sales, bran bought, trading (empty bags etc., bag returns), paddy dispatch (with its lots), hulling wages, expenses, history log, mill name / address / phone / logo, paddy and rice varieties. Payments become payments on each bill (dated on the bill) with matching cashbook lines.
+- Totals were checked against the file: hulling 462.26 Qtl, purchases 184.77 Qtl / ₹3,22,261, sales ₹59,890, expenses ₹53,800, trading ₹13,148 bought / ₹1,655 sold. Amounts of a few paise (old rounding, e.g. 50 paise left on "Paid" bills) are treated as rounding, not as money owed.
+- **Stock:** the old app did not keep rice / bran production, so rice, bran and packing-bag stock start from opening-balance stock adjustments (rice 1.10 Qtl as in the old app). **Paddy stock follows the records (165.06 Qtl);** the old app's saved figure (154.17 Qtl) did not match its own records, so check the real stock and correct any difference with Stock Adjustment.
+- Importing the same file again with Merge adds nothing new (same ids), so it is safe to repeat.
+- Only data up to the time that backup was made is in `old.json` (27 Nov 2026, 12:56 pm). If you used the old app after that, make a new backup in the old app first and import that file instead.
+
+## Installing the new APK over the old app ("package conflicts")
+- Android only lets an app be updated by an APK **signed with the same key**. The old app's key is not known to this project, and until now every GitHub build used a new random key, so Android refused. Two things were changed:
+  1. The version number is now above the old app's (68) and rises with every build.
+  2. Builds can use **one fixed signing key** kept in GitHub Secrets (never in the repository). See `sprm-signing/README.txt` (a private folder beside the project) for the 4 secrets to add. From the first build made with them, every later build installs over the previous one and keeps the data.
+- The first install still cannot replace the old app (different key). Choose one:
+  - **Safest, nothing is removed:** Actions → Build Rice Mill Android APK → Run workflow → tick **side_by_side**. The new app installs next to the old one (app id `…ricemill.v2`). Restore `old.json` into it, check everything, then uninstall the old app yourself.
+  - **Replace:** make a fresh backup in the old app and keep the file, uninstall the old app, install the new APK, restore. Uninstalling deletes the old app's data from the phone, so keep the backup file safe first.
+- Android signing, version and side-by-side changes could not be compiled in this environment (no Android SDK). They are standard Gradle settings but are verified only when the workflow runs.
