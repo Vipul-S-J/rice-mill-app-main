@@ -4,11 +4,13 @@ android {
     namespace "com.vipulsj.ricemill"
     compileSdk rootProject.ext.compileSdkVersion
     defaultConfig {
-        applicationId "com.vipulsj.ricemill"
+        // "side by side" builds (workflow option) install next to the old app instead of replacing it
+        applicationId "com.vipulsj.ricemill" + (System.getenv('SPRM_SIDE_BY_SIDE') == 'true' ? '.v2' : '')
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 1
-        versionName "1.0"
+        // Always higher than the old app (versionCode 68) and higher with every CI build, so Android accepts it as an upgrade.
+        versionCode (System.getenv('GITHUB_RUN_NUMBER') ? (System.getenv('GITHUB_RUN_NUMBER') as int) + 100 : 100)
+        versionName "2.0"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -16,7 +18,24 @@ android {
             ignoreAssetsPattern '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+    // Fixed signing key (decoded from GitHub secrets by the workflow). Without it every build gets a new random debug key,
+    // and Android refuses to install one build over another ("package conflicts").
+    signingConfigs {
+        sprm {
+            def ks = file('sprm-release.p12')
+            if (ks.exists() && System.getenv('SPRM_KEYSTORE_PASSWORD')) {
+                storeFile ks
+                storeType 'pkcs12'
+                storePassword System.getenv('SPRM_KEYSTORE_PASSWORD')
+                keyAlias System.getenv('SPRM_KEY_ALIAS') ?: 'sprm'
+                keyPassword System.getenv('SPRM_KEY_PASSWORD') ?: System.getenv('SPRM_KEYSTORE_PASSWORD')
+            }
+        }
+    }
     buildTypes {
+        debug {
+            if (file('sprm-release.p12').exists() && System.getenv('SPRM_KEYSTORE_PASSWORD')) signingConfig signingConfigs.sprm
+        }
         release {
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
